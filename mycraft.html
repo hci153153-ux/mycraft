@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>MyCraft</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; font-family: sans-serif; background: #12151c; color: #f1f5f9; overflow: hidden; }
+  .wrap { display: flex; width: 100%; height: 100%; }
+  #board { flex: 1; min-width: 0; height: 100%; position: relative; background: #181e2c; }
+  #hud { position: absolute; top: 10px; left: 10px; right: 166px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 20; align-items: center; }
+  .pill { background: #263045; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .pill.dia { background: #172554; border: 1px solid #38bdf8; color: #bae6fd; }
+  .pill.chap { background: #27203a; border: 1px solid #c084fc; color: #f3e8ff; }
+  .pill.chBtn { cursor: pointer; background: #3b2667; border: 1px solid #d8b4fe; }
+  #questBox { background: #1e293b; border: 1px solid #60a5fa; padding: 6px 12px; border-radius: 10px; font-size: 12px; line-height: 1.35; font-weight: 700; }
+  #stage5Recipe { display: none; background: #27203a; border: 1px solid #c084fc; color: #f3e8ff; padding: 6px 11px; border-radius: 10px; font-size: 11px; line-height: 1.4; font-weight: 600; }
+  #submitZone { display: flex; align-items: center; gap: 6px; background: #0f172a; border: 1px dashed #38bdf8; padding: 5px 10px; border-radius: 9px; font-size: 12px; color: #bae6fd; }
+  #submitZone.over { background: #172554; border-style: solid; border-color: #60a5fa; }
+  .btn { background: #2563eb; color: #fff; border: 0; padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.submitBtn { background: #059669; }
+  .btn.sub { background: #334155; }
+  .btn.danger { background: #dc2626; }
+  .btn.lang { background: #1e293b; border: 1px solid #475569; }
+  .btn.lang.on { background: #4f46e5; border-color: #a5b4fc; }
+  .btn.craftGo { background: #9333ea; }
+  .btn.gachaPet { background: #0d9488; }
+  .btn.gachaRelic { background: #d97706; }
+
+  #spinnerBox {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 148px;
+    background: #141821;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 8px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  }
+  #spinnerCanvas {
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    background: #0b0e14;
+  }
+  #spinnerInfo {
+    font-size: 10px;
+    color: #cbd5e1;
+    text-align: center;
+    line-height: 1.35;
+  }
+
+  /* 챕터 2 왼쪽 상자 */
+  #ch2Chest {
+    display: none;
+    position: fixed;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 96px;
+    background: linear-gradient(180deg, #3b2314, #23140b);
+    border: 2px solid #f59e0b;
+    border-radius: 14px;
+    padding: 10px 8px;
+    z-index: 35;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  #ch2Chest:hover {
+    transform: translateY(-50%) scale(1.04);
+    box-shadow: 0 12px 28px rgba(245, 158, 11, 0.35);
+  }
+  #ch2Chest.opened {
+    border-color: #34d399;
+    background: linear-gradient(180deg, #13332b, #0c1f1a);
+  }
+  .chestIcon { font-size: 32px; line-height: 1.1; }
+  .chestLabel { font-size: 11px; font-weight: 800; color: #fde68a; margin-top: 5px; }
+  .chestSub { font-size: 10px; color: #cbd5e1; margin-top: 2px; line-height: 1.25; }
+
+  /* 캔디크러쉬 스타일 단계/챕터 전환 연출 */
+  #candyBanner {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 18000;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, rgba(15, 23, 42, 0.45) 70%);
+  }
+  #candyBanner.show {
+    display: flex;
+    animation: candyBackdropIn 0.25s ease-out forwards;
+  }
+  .candyCard {
+    background: linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4);
+    padding: 4px;
+    border-radius: 24px;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+    animation: candyPop 0.95s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+  }
+  .candyInner {
+    background: #141824;
+    border-radius: 20px;
+    padding: 20px 34px;
+    text-align: center;
+  }
+  .candyTag {
+    font-size: 13px;
+    font-weight: 800;
+    color: #fde047;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .candyMain {
+    font-size: 30px;
+    font-weight: 900;
+    color: #ffffff;
+    margin-top: 4px;
+    text-shadow: 0 3px 12px rgba(236, 72, 153, 0.65);
+  }
+  .candySub {
+    font-size: 13px;
+    color: #e2e8f0;
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  @keyframes candyBackdropIn {
+    0% { opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes candyPop {
+    0% { transform: scale(0.35) rotate(-6deg); opacity: 0; }
+    25% { transform: scale(1.08) rotate(2deg); opacity: 1; }
+    75% { transform: scale(1) rotate(0deg); opacity: 1; }
+    100% { transform: scale(0.85) translateY(-18px); opacity: 0; }
+  }
+
+  #toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #0f172a; border: 1px solid #475569; padding: 7px 14px; border-radius: 9px; font-size: 12px; display: none; z-index: 9999; }
+  .block { position: absolute; padding: 8px 13px; background: #1e293b; border: 1px solid #64748b; border-radius: 9px; font-weight: 700; font-size: 13px; cursor: grab; z-index: 10; touch-action: none; }
+
+  #side { flex: 0 0 275px; width: 275px; height: 100%; background: #141821; border-left: 1px solid #2b3344; display: flex; flex-direction: column; z-index: 600; position: relative; }
+  #craftBar { display: none; padding: 8px 10px 0; gap: 6px; flex-direction: column; }
+  .stationTrigger { width: 100%; display: flex; align-items: center; gap: 6px; justify-content: center; background: #312154; border: 1px solid #a855f7; color: #f3e8ff; padding: 7px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .stationTrigger.combo { background: #1e293b; border-color: #38bdf8; color: #e0f2fe; }
+
+  #recipeBookBox {
+    margin: 8px 10px 0;
+    background: #1a2130;
+    border: 1px solid #475569;
+    border-radius: 9px;
+    padding: 8px;
+    max-height: 155px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .recipeBookHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fde68a;
+  }
+  .recipeBookSub {
+    font-size: 10px;
+    color: #94a3b8;
+  }
+  #recipeBookList {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    max-height: 106px;
+  }
+  .recipeRow {
+    background: #0f172a;
+    border: 1px solid #2b3548;
+    border-radius: 6px;
+    padding: 4px 7px;
+    color: #e2e8f0;
+    line-height: 1.3;
+  }
+
+  #search { margin: 8px 10px 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 12px; user-select: text; -webkit-user-select: text; }
+  #list { flex: 1; overflow-y: auto; padding: 0 10px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+  .chip { background: #232c3d; border: 1px solid #3b4861; padding: 5px 9px; border-radius: 7px; font-size: 12px; cursor: grab; touch-action: none; }
+  .chip:active { cursor: grabbing; background: #2e3b52; }
+  #dragGhost { position: fixed; pointer-events: none; z-index: 10000; display: none; padding: 6px 11px; border-radius: 8px; background: #2563eb; border: 1px solid #93c5fd; color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
+  #hint { padding: 8px 10px; font-size: 11px; color: #94a3b8; border-top: 1px solid #2b3344; }
+
+  .modalBackdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 500; align-items: center; justify-content: center; pointer-events: none; }
+  .modalBackdrop.open { display: flex; }
+  .modalBackdrop.confirmTop { z-index: 15000; }
+  .modalCard { width: 480px; max-width: 95vw; max-height: 88vh; overflow-y: auto; background: #181e2c; border: 1px solid #64748b; border-radius: 12px; padding: 14px; pointer-events: auto; }
+  .confirmCard { width: 340px; max-width: 92vw; background: #181e2c; border: 1px solid #64748b; border-radius: 12px; padding: 18px; pointer-events: auto; text-align: center; }
+  .confirmMsg { font-size: 14px; font-weight: 700; line-height: 1.5; margin-bottom: 16px; color: #f8fafc; }
+  .confirmBtns { display: flex; justify-content: center; gap: 10px; }
+  .modalHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .dropSlot { min-height: 58px; border: 1.5px dashed #475569; background: #0f172a; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 11px; cursor: pointer; position: relative; }
+  .dropSlot.selected { outline: 2px solid #38bdf8; border-color: #38bdf8; }
+  .dropSlot.filled { border-style: solid; border-color: #60a5fa; background: #1e293b; font-weight: 700; font-size: 12px; }
+  .dropSlot.centerSlot { border-color: #fbbf24; }
+  .dropSlot.dragOver { background: #172554; border-color: #34d399; border-style: solid; outline: 2px solid #34d399; }
+  .slotClear { position: absolute; top: 2px; right: 5px; font-size: 11px; color: #94a3b8; cursor: pointer; }
+  .previewBox { background: #0f172a; border: 1px solid #475569; border-radius: 9px; padding: 10px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .previewResult { font-weight: 700; font-size: 14px; color: #34d399; }
+  .previewResult.empty { color: #64748b; font-weight: 500; }
+  .stationGuide { min-height: 18px; margin-bottom: 10px; font-size: 12px; font-weight: 600; color: #fbbf24; line-height: 1.35; }
+  .modalFoot { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .sectionBox { background: #0f172a; border: 1px solid #334155; border-radius: 9px; padding: 10px; margin-bottom: 10px; font-size: 12px; }
+  .sectionTitle { font-weight: 700; color: #93c5fd; margin-bottom: 6px; font-size: 13px; }
+  .probTable { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+  .probTable th, .probTable td { border: 1px solid #2b3548; padding: 4px 6px; text-align: center; }
+  .probTable th { background: #1e293b; color: #e2e8f0; }
+  .petEquipBar { display: flex; gap: 8px; margin: 8px 0; }
+  .petSlotBox { flex: 1; background: #1e293b; border: 1px dashed #60a5fa; border-radius: 8px; padding: 8px; font-size: 11px; text-align: center; }
+  .petOwnedList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .upgRow { display: flex; justify-content: space-between; align-items: center; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px; margin-bottom: 7px; gap: 8px; }
+
+  #endingOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000000;
+    opacity: 0;
+    z-index: 20000;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    overflow: hidden;
+    transition: opacity 1.5s ease-in-out;
+    pointer-events: auto;
+  }
+  #endingOverlay.active { display: flex; }
+  #endingOverlay.visible { opacity: 1; }
+  #creditScroll {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    text-align: center;
+    color: #ffffff;
+    transform: translateY(0);
+  }
+  .creditLine {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin: 14px 0;
+    color: #ffffff;
+  }
+  #thankYouText {
+    display: none;
+    font-size: 54px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.05em;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.8s ease-in-out;
+  }
+  #thankYouText.show { display: block; opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="board">
+    <div id="hud">
+      <button class="btn lang" id="langEn" type="button">English</button>
+      <button class="btn lang on" id="langKo" type="button">한국어</button>
+      <div class="pill chap chBtn" id="btnSwitchChapter" title="챕터 1 / 챕터 2 전환">🎨 <span id="chapVal">챕터 1</span></div>
+      <div id="questBox"><span id="questText">1단계<br>부스터 홍명보 제출하기.</span></div>
+      <div id="stage5Recipe">나무+나무=나무 판자<br>나무 판자+나무=제작대</div>
+      <div id="submitZone">
+        <span id="dropHint">제출함에 드래그</span>
+        <button class="btn submitBtn" id="btnSubmit" type="button">제출</button>
+      </div>
+      <div class="pill dia">💎 <span id="diaVal">0</span></div>
+      <button class="btn gachaPet" id="btnOpenPet" type="button">🐾 펫 뽑기 (70💎)</button>
+      <button class="btn gachaRelic" id="btnOpenRelic" type="button">🏺 유물 뽑기 (200💎)</button>
+      <div class="pill"><span id="cntLabel">발견</span>: <strong id="cnt">10</strong><span id="cntUnit">개</span></div>
+      <button class="btn sub" id="btnWipe" type="button">판 비우기</button>
+      <button class="btn sub" id="btnReset" type="button">초기화</button>
+    </div>
+
+    <!-- 챕터 2 왼쪽 상자 -->
+    <div id="ch2Chest" title="열쇠(🔑)가 있으면 열 수 있습니다">
+      <div class="chestIcon" id="chestIcon">📦</div>
+      <div class="chestLabel" id="chestLabel">잠긴 상자</div>
+      <div class="chestSub" id="chestSub">🔑 필요<br>(그대명보)</div>
+    </div>
+
+    <div id="spinnerBox">
+      <canvas id="spinnerCanvas" width="104" height="104"></canvas>
+      <div id="spinnerInfo"></div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <div id="side">
+    <div id="craftBar">
+      <button class="stationTrigger" id="craftTrigger" type="button"><span>🛠️</span><span id="craftLabel">제작대</span></button>
+      <button class="stationTrigger combo" id="comboTrigger" type="button" style="display:none;"><span>💠</span><span id="comboLabel">조합대</span></button>
+    </div>
+
+    <div id="recipeBookBox">
+      <div class="recipeBookHead">
+        <span id="recipeBookTitle">📖 펫 레시피북</span>
+        <span id="recipeBookCount">0개</span>
+      </div>
+      <div class="recipeBookSub" id="recipeBookSub">펫 쿨타임마다 레시피 1개 기록</div>
+      <div id="recipeBookList"></div>
+    </div>
+
+    <input id="search" type="text" placeholder="단어 검색...">
+    <div id="list"></div>
+    <div id="hint">클릭: 꺼내기/슬롯넣기 · 드래그: 보드/제출함/제작대</div>
+  </div>
+</div>
+
+<div id="dragGhost"></div>
+
+<!-- 캔디크러쉬 스타일 전환 연출 -->
+<div id="candyBanner">
+  <div class="candyCard">
+    <div class="candyInner">
+      <div class="candyTag" id="candyTag">STAGE CLEAR!</div>
+      <div class="candyMain" id="candyMain">STAGE 2</div>
+      <div class="candySub" id="candySub">SWEET!</div>
+    </div>
+  </div>
+</div>
+
+<!-- 엔딩 크레딧 -->
+<div id="endingOverlay">
+  <div id="creditScroll">
+    <div class="creditLine">original by neal infinity craft</div>
+    <div class="creditLine">make Gemini</div>
+  </div>
+  <div id="thankYouText">Thank you!</div>
+</div>
+
+<!-- 초기화 확인 창 -->
+<div class="modalBackdrop confirmTop" id="resetConfirmModal">
+  <div class="confirmCard">
+    <div class="confirmMsg" id="resetConfirmText">정말 초기화할까요?<br>진행도가 처음부터 다시 시작됩니다.</div>
+    <div class="confirmBtns">
+      <button class="btn danger" id="btnConfirmYes" type="button">예</button>
+      <button class="btn sub" id="btnConfirmNo" type="button">아니오</button>
+    </div>
+  </div>
+</div>
+
+<!-- 펫 뽑기 & 장착 & 확률표 창 -->
+<div class="modalBackdrop" id="petModal">
+  <div class="modalCard">
+    <div class="modalHead">
+      <strong id="petModalTitle">🐾 펫 뽑기 & 장착</strong>
+      <button class="btn sub" id="btnClosePet" type="button">닫기</button>
+    </div>
+    <div class="sectionBox">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div>
+          <div>가격: <strong>70 다이아</strong> · 최대 2마리 장착 가능</div>
+          <div id="petCooldownSummary" style="color:#a7f3d0; margin-top:3px;"></div>
+          <div id="petTimerStatus" style="color:#fde68a; margin-top:2px; font-size:11px;"></div>
+        </div>
+        <button class="btn gachaPet" id="btnPullPet" type="button">펫 1마리 뽑기 (70💎)</button>
+      </div>
+      <div class="petEquipBar">
+        <div class="petSlotBox" id="equipSlot0">슬롯 1: 비어있음</div>
+        <div class="petSlotBox" id="equipSlot1">슬롯 2: 비어있음</div>
+      </div>
+      <div class="sectionTitle">보유 펫 목록 (클릭하여 장착/해제)</div>
+      <div class="petOwnedList" id="petOwnedList"></div>
+    </div>
+    <div class="sectionBox">
+      <div class="sectionTitle">📊 등급별 쿨타임 및 확률표 (오른쪽 갈수록 상위 등급)</div>
+      <table class="probTable">
+        <thead>
+          <tr>
+            <th>등급</th>
+            <th>펫 이름</th>
+            <th>기본 쿨타임</th>
+            <th>현재 확률</th>
+          </tr>
+        </thead>
+        <tbody id="petProbBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 유물 뽑기 & 강화 창 -->
+<div class="modalBackdrop" id="relicModal">
+  <div class="modalCard">
+    <div class="modalHead">
+      <strong id="relicModalTitle">🏺 유물 뽑기 & 강화</strong>
+      <button class="btn sub" id="btnCloseRelic" type="button">닫기</button>
+    </div>
+    <div class="sectionBox">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div>유물 1개 뽑기 가격: <strong>200 다이아</strong></div>
+          <div style="color:#94a3b8; font-size:11px; margin-top:2px;">유물 확률은 모두 동일합니다.</div>
+        </div>
+        <button class="btn gachaRelic" id="btnPullRelic" type="button">유물 뽑기 (200💎)</button>
+      </div>
+      <div id="relicOwnedText" style="margin-top:8px; color:#fde68a;"></div>
+    </div>
+    <div class="sectionBox">
+      <div class="sectionTitle">⚙️ 유물 능력 강화</div>
+      <div class="upgRow">
+        <div>
+          <strong>다이아 배수 증가</strong> (최대 3Lv: 1.2배 / 1.5배 / 2배)
+          <div id="upgMultInfo" style="color:#93c5fd; font-size:11px;"></div>
+        </div>
+        <button class="btn" id="btnUpgMult" type="button">강화</button>
+      </div>
+      <div class="upgRow">
+        <div>
+          <strong>확률 증가 (높은 등급 확률↑)</strong> (최대 5Lv: 1.1배 / 1.3배 / 1.5배 / 1.6배 / 1.7배)
+          <div id="upgProbInfo" style="color:#93c5fd; font-size:11px;"></div>
+        </div>
+        <button class="btn" id="btnUpgProb" type="button">강화</button>
+      </div>
+      <div class="upgRow">
+        <div>
+          <strong>펫 쿨타임 감소</strong> (최대 3Lv: 5% / 8% / 12%)
+          <div id="upgCdInfo" style="color:#93c5fd; font-size:11px;"></div>
+        </div>
+        <button class="btn" id="btnUpgCd" type="button">강화</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 제작대 (3칸) -->
+<div class="modalBackdrop" id="craftModal">
+  <div class="modalCard">
+    <div class="modalHead">
+      <strong id="craftTitle">🛠️ 제작대 (3개 조합)</strong>
+      <div>
+        <button class="btn sub" id="btnClearCraft" type="button">비우기</button>
+        <button class="btn sub" id="btnCloseCraft" type="button">닫기</button>
+      </div>
+    </div>
+    <div class="grid3" id="craftGrid"></div>
+    <div class="previewBox">
+      <span id="craftPreviewLabel">조합 결과</span>
+      <span class="previewResult empty" id="craftPreview"></span>
+    </div>
+    <div class="stationGuide" id="craftGuide"></div>
+    <div class="modalFoot">
+      <button class="btn craftGo" id="btnDoCraft" type="button">조합하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 조합대 (9칸) -->
+<div class="modalBackdrop" id="comboModal">
+  <div class="modalCard">
+    <div class="modalHead">
+      <strong id="comboTitle">💠 조합대 (9개 조합)</strong>
+      <div>
+        <button class="btn sub" id="btnClearCombo" type="button">비우기</button>
+        <button class="btn sub" id="btnCloseCombo" type="button">닫기</button>
+      </div>
+    </div>
+    <div class="grid3" id="comboGrid"></div>
+    <div class="previewBox">
+      <span id="comboPreviewLabel">조합 결과</span>
+      <span class="previewResult empty" id="comboPreview"></span>
+    </div>
+    <div class="stationGuide" id="comboGuide"></div>
+    <div class="modalFoot">
+      <button class="btn craftGo" id="btnDoCombo" type="button">조합하기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var STORAGE_KEY = "mycraft_autosave_v5";
+  var BASE_CH1 = ["명보", "불", "홍", "오일", "그대", "매미믈", "물", "자연", "흙", "가시"];
+  var BASE_CH2 = ["불", "물", "자연", "흙", "휴지", "칼"];
+
+  var WORD_EN = {
+    "명보": "myeongbo", "불": "fire", "홍": "hong", "오일": "oil", "그대": "geudae",
+    "매미믈": "maemimeul", "물": "water", "자연": "nature", "흙": "soil", "가시": "thorn",
+    "휴지": "tissue", "칼": "knife", "🔑": "key",
+    "명명보": "myeongmyeongbo", "테무산 부스터": "temu booster", "부스터": "booster",
+    "부스터 홍": "booster hong", "부스터 홍명보": "booster hongmyeongbo",
+    "그대명보": "geudaemyeongbo", "그대명보 부스터": "geudaemyeongbo booster",
+    "감스트": "gamst", "용암": "lava", "암석": "rock", "나무": "tree", "씨앗": "seed",
+    "꽃": "flower", "열매": "fruit", "감스트열매": "gamstfruit", "홍명보": "hongmyeongbo",
+    "명보부스터": "myeongbobooster", "명보믈": "myeongbomeul", "홍보믈": "hongbomeul",
+    "홍보물": "hongbomul", "감스트 홍보 열매": "gamst hong fruit",
+    "명보 홍보 열매": "myeongbo hong fruit", "부실한 명보부스터": "flimsy myeongbobooster",
+    "나무 판자": "wooden plank", "제작대": "crafting table", "조합대": "combiner",
+    "부실한 홍명보 감스터": "flimsy hongmyeongbo gamst", "그대명꽃명보": "geudaemyeongflowerbo",
+    "감미로운명보스트": "sweet myeongbost", "그대감미로운꽃보스트": "geudaesweetflowerbost",
+    "마미믈": "mamimeul", "마미물": "mamiwater", "화산재": "volcanic ash",
+    "뜨거운 연기": "hot smoke", "소방관": "firefighter", "소방관 감스트": "firefighter gamst",
+    "홍수": "flood", "가뭄": "drought", "수한": "suhan", "김수한무": "gimsouhanmu",
+    "증기": "steam", "재": "ash", "이끼": "moss", "연료": "fuel", "열풍": "hot wind",
+    "숲": "forest", "산": "mountain", "진흙": "mud", "똥": "poop",
+    "깨끗한 똥": "clean poop", "깨끗한 감스트열매": "clean gamstfruit",
+    "감스트명보의열매": "gamstmyeongbo fruit", "그대감스트명보의열매": "geudae gamstmyeongbo fruit",
+    "화살": "arrow", "활": "bow", "땅": "ground", "대지": "land",
+    "불 화살": "fire arrow", "물 화살": "water arrow", "대지의 화살": "earth arrow",
+    "땅의 화살": "ground arrow", "날카로운 화살": "sharp arrow", "더블 화살": "double arrow",
+    "포세이돈 화살": "poseidon arrow", "드러운 화살": "dirty arrow",
+    "매우 강력한 활": "mighty bow", "매우 강력한 활을 든 감스트": "gamst with mighty bow",
+    "꽃다발": "bouquet", "새싹": "sprout", "작은 열매": "small fruit", "햄스터": "hamster",
+    "꽃단장": "flower grooming", "귀여움": "cuteness", "바람": "wind", "안개": "mist",
+    "다람쥐": "squirrel", "하늘": "sky", "하늘다람쥐": "flying squirrel", "모몽가": "momonga",
+    "모몽가 워터": "momonga water", "화산": "volcano", "과수원": "orchard", "벽돌": "brick",
+    "번개": "lightning", "마그마": "magma", "숯": "charcoal", "비누": "soap", "밈": "meme",
+    "도발": "taunt", "빡침": "rage", "L을 가져가": "take the L", "거미": "spider",
+    "거미줄": "cobweb", "공중 도발": "aerial taunt", "스파이더맨": "spider-man",
+    "원시 명보": "primal myeongbo", "폭주 명보": "berserk myeongbo", "변이 명보": "mutant myeongbo",
+    "명보 몬스터": "myeongbo monster",
+    "매우 강력한 활을 든 감스트 몬스터": "gamst monster with mighty bow",
+    "매우 강력한 활든 꽃단장감스트 스파이 모몽보몬스터": "mighty bow groomed gamst spy momongbomonster",
+    "젖은 칼": "wet knife", "녹슨 칼": "rusty knife", "가지칼": "branch knife",
+    "작살창": "harpoon spear", "단단한 작살창": "sturdy harpoon spear",
+    "심지": "wick", "열매향 심지": "fruit-scented wick", "열매향 심지 뭉치": "fruit-scented wick bundle",
+    "수증기": "vapor", "진흙막": "mud barrier", "수증기 방패": "vapor shield",
+    "덩굴": "vine", "가시덩굴": "bramble", "맹독 가시덩굴": "venom bramble",
+    "불꽃": "flame", "불꽃핵": "flame core", "화염 폭탄": "flame bomb",
+    "소용돌이": "whirlpool", "소용돌이 창": "whirlpool spear",
+    "구운 흙돌": "baked earthstone", "거석": "megalith", "거석 철갑": "megalith armor",
+    "가시 돌풍": "thorn gale", "폭풍 베기": "storm slash", "철": "iron",
+    "그대 명보가 든 멸망의 검": "sword of doom held by geudae myeongbo"
+  };
+
+  function keyOf(a, b) { return [a, b].sort().join("+"); }
+  function multiKeyOf(arr) { return arr.slice().sort().join("+"); }
+
+  var RAW_CORE_FIXED = {
+    "명보+명보": "명명보",
+    "명보+불": "테무산 부스터",
+    "오일+불": "부스터",
+    "부스터+명보": "부스터 홍",
+    "부스터 홍+명보": "부스터 홍명보",
+    "명보+그대": "그대명보",
+    "그대명보+부스터": "그대명보 부스터",
+    "오일+그대": "감스트",
+    "불+불": "용암",
+    "용암+물": "암석",
+    "암석+자연": "나무",
+    "나무+물": "씨앗",
+    "씨앗+물": "꽃",
+    "꽃+물": "열매",
+    "열매+감스트": "감스트열매",
+    "홍+명보": "홍명보",
+    "부스터+홍명보": "명보부스터",
+    "명보부스터+매미믈": "명보믈",
+    "홍명보+명보믈": "홍보믈",
+    "홍보믈+물": "홍보물",
+    "홍보물+감스트열매": "감스트 홍보 열매",
+    "감스트 홍보 열매+명보": "명보 홍보 열매",
+    "명보 홍보 열매+테무산 부스터": "부실한 명보부스터",
+    "나무+나무": "나무 판자",
+    "나무 판자+나무": "제작대",
+    "그대명꽃명보+감미로운명보스트": "그대감미로운꽃보스트",
+    "그대감미로운꽃보스트+부실한 홍명보 감스터": "마미믈",
+    "마미믈+물": "마미물",
+    "화산+재": "화산재",
+    "화산재+증기": "뜨거운 연기",
+    "뜨거운 연기+물": "소방관",
+    "오일+물": "비누",
+    "감스트열매+비누": "깨끗한 감스트열매",
+    "물+흙": "진흙",
+    "진흙+물": "똥",
+    "똥+비누": "깨끗한 똥",
+    "불+자연": "재",
+    "흙+뜨거운 연기": "가뭄",
+    "가뭄+홍수": "수한",
+    "감스트열매+그대명보": "그대감스트명보의열매",
+    "가시+나무": "화살",
+    "화살+나무": "활",
+    "대지+물": "땅",
+    "화살+불": "불 화살",
+    "화살+물": "물 화살",
+    "화살+대지": "대지의 화살",
+    "화살+땅": "땅의 화살",
+    "화살+가시": "날카로운 화살",
+    "화살+화살": "더블 화살",
+    "화살+홍수": "포세이돈 화살",
+    "화살+똥": "드러운 화살",
+    "매우 강력한 활+감스트": "매우 강력한 활을 든 감스트",
+    "꽃+꽃": "꽃다발",
+    "씨앗+흙": "새싹",
+    "새싹+열매": "작은 열매",
+    "작은 열매+흙": "햄스터",
+    "햄스터+꽃": "꽃단장",
+    "햄스터+꽃단장": "귀여움",
+    "나무+자연": "숲",
+    "증기+자연": "바람",
+    "바람+물": "안개",
+    "숲+열매": "다람쥐",
+    "안개+바람": "하늘",
+    "하늘+다람쥐": "하늘다람쥐",
+    "하늘다람쥐+귀여움": "모몽가",
+    "홍명보+감스트": "밈",
+    "밈+불": "도발",
+    "도발+불": "빡침",
+    "빡침+도발": "L을 가져가",
+    "다람쥐+자연": "거미",
+    "거미+물": "거미줄",
+    "L을 가져가+하늘": "공중 도발",
+    "공중 도발+거미줄": "스파이더맨",
+    "명보+자연": "원시 명보",
+    "원시 명보+빡침": "폭주 명보",
+    "폭주 명보+명명보": "변이 명보",
+    "명보 몬스터+매우 강력한 활을 든 감스트": "매우 강력한 활을 든 감스트 몬스터",
+
+    /* 챕터 2 레시피 */
+    "칼+물": "젖은 칼",
+    "젖은 칼+흙": "녹슨 칼",
+    "칼+자연": "가지칼",
+    "가지칼+칼": "작살창",
+    "작살창+나무": "단단한 작살창",
+    "휴지+불": "심지",
+    "심지+열매": "열매향 심지",
+    "물+불": "수증기",
+    "자연+흙": "가시",
+    "덩굴+가시": "가시덩굴",
+    "가시덩굴+녹슨 칼": "맹독 가시덩굴",
+    "흙+용암": "구운 흙돌",
+    "구운 흙돌+자연": "거석",
+    "소용돌이+불꽃핵": "열풍",
+    "열풍+맹독 가시덩굴": "가시 돌풍",
+    "칼+불": "철"
+  };
+
+  var RAW_EXTRA_FIXED = {
+    "물+자연": "이끼",
+    "오일+자연": "연료",
+    "바람+홍": "열풍",
+    "암석+암석": "산",
+    "용암+자연": "화산",
+    "열매+나무": "과수원",
+    "흙+불": "벽돌",
+    "흙+자연": "대지",
+    "물+바람": "안개",
+    "불+바람": "번개",
+    "암석+불": "마그마",
+    "나무+불": "숯",
+    "불+용암": "불꽃핵"
+  };
+
+  var RAW_TRIPLE = {
+    "부실한 명보부스터+부스터 홍명보+감스트": "부실한 홍명보 감스터",
+    "그대명보+명명보+꽃": "그대명꽃명보",
+    "감스트+매미믈+명보": "감미로운명보스트",
+    "소방관+깨끗한 감스트열매+불": "소방관 감스트",
+    "물+물+물": "홍수",
+    "수한+소방관 감스트+깨끗한 똥": "김수한무",
+    "제작대+제작대+제작대": "조합대",
+    "변이 명보+스파이더맨+스파이더맨": "명보 몬스터",
+    "매우 강력한 활+감스트+감스트": "매우 강력한 활을 든 감스트",
+
+    /* 챕터 2 제작대 레시피 */
+    "열매향 심지+휴지+휴지": "열매향 심지 뭉치",
+    "심지+휴지+휴지": "열매향 심지 뭉치",
+    "수증기+흙+물": "진흙막",
+    "진흙막+수증기+자연": "수증기 방패",
+    "자연+물+나무": "덩굴",
+    "불+불+용암": "불꽃",
+    "불꽃핵+심지 뭉치+흙": "화염 폭탄",
+    "불꽃핵+열매향 심지 뭉치+흙": "화염 폭탄",
+    "물+물+자연": "소용돌이",
+    "거석+수증기 방패+칼": "거석 철갑",
+    "가시 돌풍+칼+자연": "폭풍 베기",
+    "철+철+폭풍 베기": "🔑"
+  };
+
+  var COMBO_OUTER_ARROWS = [
+    "불 화살", "물 화살", "대지의 화살", "땅의 화살",
+    "날카로운 화살", "더블 화살", "포세이돈 화살", "드러운 화살"
+  ];
+  var COMBO_OUTER_WATER = ["물", "물", "물", "물", "물", "물", "물", "물"];
+  var COMBO_OUTER_WHIRLPOOL = [
+    "소용돌이", "소용돌이", "소용돌이", "소용돌이",
+    "소용돌이", "소용돌이", "소용돌이", "소용돌이"
+  ];
+  var FINAL_COMBO_INGREDIENTS = [
+    "꽃단장",
+    "모몽가",
+    "감스트",
+    "스파이더맨",
+    "명보 몬스터",
+    "매우 강력한 활을 든 감스트 몬스터"
+  ];
+  var CH2_FINAL_SWORD_INGREDIENTS = [
+    "화염 폭탄",
+    "소용돌이 창",
+    "거석 철갑",
+    "폭풍 베기",
+    "칼",
+    "그대명보",
+    "철"
+  ];
+
+  var STAGE_TARGETS_CH1 = {
+    1: "부스터 홍명보",
+    2: "감스트열매",
+    3: "홍보물",
+    4: "부실한 명보부스터",
+    5: "부실한 홍명보 감스터",
+    6: "마미물",
+    7: "김수한무",
+    8: "매우 강력한 활을 든 감스트",
+    9: "모몽가 워터",
+    10: "매우 강력한 활든 꽃단장감스트 스파이 모몽보몬스터"
+  };
+
+  var STAGE_TARGETS_CH2 = {
+    1: "녹슨 칼",
+    2: "단단한 작살창",
+    3: "열매향 심지 뭉치",
+    4: "수증기 방패",
+    5: "맹독 가시덩굴",
+    6: "화염 폭탄",
+    7: "소용돌이 창",
+    8: "거석 철갑",
+    9: "그대 명보가 든 멸망의 검"
+  };
+
+  var CORE_FIXED = {};
+  for (var ck in RAW_CORE_FIXED) {
+    if (RAW_CORE_FIXED.hasOwnProperty(ck)) {
+      var cparts = ck.split("+");
+      CORE_FIXED[keyOf(cparts[0], cparts[1])] = RAW_CORE_FIXED[ck];
+    }
+  }
+  var EXTRA_FIXED = {};
+  for (var ek in RAW_EXTRA_FIXED) {
+    if (RAW_EXTRA_FIXED.hasOwnProperty(ek)) {
+      var eparts = ek.split("+");
+      var ekey = keyOf(eparts[0], eparts[1]);
+      if (!CORE_FIXED[ekey]) EXTRA_FIXED[ekey] = RAW_EXTRA_FIXED[ek];
+    }
+  }
+  var TRIPLE_FIXED = {};
+  for (var tk in RAW_TRIPLE) {
+    if (RAW_TRIPLE.hasOwnProperty(tk)) {
+      TRIPLE_FIXED[multiKeyOf(tk.split("+"))] = RAW_TRIPLE[tk];
+    }
+  }
+
+  var ALL_RECIPE_ENTRIES = [];
+  for (var k1 in CORE_FIXED) {
+    if (CORE_FIXED.hasOwnProperty(k1)) {
+      var p1 = k1.split("+");
+      ALL_RECIPE_ENTRIES.push({ a: p1[0], b: p1[1], res: CORE_FIXED[k1] });
+    }
+  }
+  for (var k2 in EXTRA_FIXED) {
+    if (EXTRA_FIXED.hasOwnProperty(k2)) {
+      var p2 = k2.split("+");
+      ALL_RECIPE_ENTRIES.push({ a: p2[0], b: p2[1], res: EXTRA_FIXED[k2] });
+    }
+  }
+
+  var PET_POOL = [
+    { id: "pet_c", rank: "C", name: "꼬마 명보", sec: 420, baseWeight: 32 },
+    { id: "pet_d", rank: "D", name: "미니 홍", sec: 360, baseWeight: 25 },
+    { id: "pet_b", rank: "B", name: "불꽃 햄스터", sec: 300, baseWeight: 18 },
+    { id: "pet_a", rank: "A", name: "바람 다람쥐", sec: 270, baseWeight: 12 },
+    { id: "pet_r", rank: "R", name: "감스트 펫", sec: 250, baseWeight: 7 },
+    { id: "pet_l", rank: "L", name: "모몽가 펫", sec: 210, baseWeight: 4 },
+    { id: "pet_s", rank: "S", name: "전설 명보신", sec: 180, baseWeight: 2 }
+  ];
+
+  var RING_COLORS = [
+    "#ef4444", "#f97316", "#eab308", "#22c55e",
+    "#06b6d4", "#3b82f6", "#a855f7", "#ec4899"
+  ];
+
+  var MULT_LEVELS = [1, 1.2, 1.5, 2];
+  var PROB_BOOST_LEVELS = [1, 1.1, 1.3, 1.5, 1.6, 1.7];
+  var CD_REDUCE_LEVELS = [0, 0.05, 0.08, 0.12];
+
+  var lang = "ko";
+  var diamonds = 0;
+  var stage = 1;
+  var chapter = 1;
+  var ringCount = 1;
+  var found = [];
+  var petRecipeBook = [];
+  var recipes = {};
+  var workbenchUnlocked = false;
+  var comboUnlocked = false;
+  var ch2ChestOpened = false;
+  var endingRunning = false;
+
+  var ownedPets = [];
+  var equippedPets = [null, null];
+  var petElapsedSec = [0, 0];
+  var relicsCount = 0;
+  var upgMultLv = 0;
+  var upgProbLv = 0;
+  var upgCdLv = 0;
+
+  var craftSlots = [null, null, null];
+  var comboSlots = [null, null, null, null, null, null, null, null, null];
+  var selectedCraftSlot = 0;
+  var selectedComboSlot = 0;
+
+  var chipDrag = { active: false, moved: false, word: null, startX: 0, startY: 0, hoverSlot: null };
+
+  var board = document.getElementById("board");
+  var listEl = document.getElementById("list");
+  var cntEl = document.getElementById("cnt");
+  var diaValEl = document.getElementById("diaVal");
+  var chapValEl = document.getElementById("chapVal");
+  var questEl = document.getElementById("questText");
+  var stage5RecipeEl = document.getElementById("stage5Recipe");
+  var submitZone = document.getElementById("submitZone");
+  var searchEl = document.getElementById("search");
+  var toastEl = document.getElementById("toast");
+  var dragGhost = document.getElementById("dragGhost");
+  var craftBar = document.getElementById("craftBar");
+  var comboTrigger = document.getElementById("comboTrigger");
+  var recipeBookList = document.getElementById("recipeBookList");
+  var recipeBookCount = document.getElementById("recipeBookCount");
+
+  var ch2ChestEl = document.getElementById("ch2Chest");
+  var chestIconEl = document.getElementById("chestIcon");
+  var chestLabelEl = document.getElementById("chestLabel");
+  var chestSubEl = document.getElementById("chestSub");
+
+  var candyBanner = document.getElementById("candyBanner");
+  var candyTag = document.getElementById("candyTag");
+  var candyMain = document.getElementById("candyMain");
+  var candySub = document.getElementById("candySub");
+
+  var craftModal = document.getElementById("craftModal");
+  var comboModal = document.getElementById("comboModal");
+  var petModal = document.getElementById("petModal");
+  var relicModal = document.getElementById("relicModal");
+  var resetConfirmModal = document.getElementById("resetConfirmModal");
+  var btnConfirmYes = document.getElementById("btnConfirmYes");
+  var btnConfirmNo = document.getElementById("btnConfirmNo");
+
+  var craftGrid = document.getElementById("craftGrid");
+  var comboGrid = document.getElementById("comboGrid");
+  var craftPreview = document.getElementById("craftPreview");
+  var comboPreview = document.getElementById("comboPreview");
+  var craftGuide = document.getElementById("craftGuide");
+  var comboGuide = document.getElementById("comboGuide");
+  var spinnerCanvas = document.getElementById("spinnerCanvas");
+  var spinnerCtx = spinnerCanvas.getContext("2d");
+  var spinnerInfo = document.getElementById("spinnerInfo");
+  var endingOverlay = document.getElementById("endingOverlay");
+  var creditScroll = document.getElementById("creditScroll");
+  var thankYouText = document.getElementById("thankYouText");
+
+  document.addEventListener("dragstart", function(e) {
+    if (e.target && e.target.id === "search") return;
+    e.preventDefault();
+  });
+
+  function getCurrentBase() {
+    return chapter === 2 ? BASE_CH2 : BASE_CH1;
+  }
+
+  function getCurrentTargets() {
+    return chapter === 2 ? STAGE_TARGETS_CH2 : STAGE_TARGETS_CH1;
+  }
+
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.style.display = "block";
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function() { toastEl.style.display = "none"; }, 2400);
+  }
+
+  function wordLabel(w) {
+    if (!w) return "";
+    return lang === "en" ? (WORD_EN[w] || w) : w;
+  }
+
+  function displayCraftResultName(res) {
+    if (res === "🔑") return "열쇠";
+    return wordLabel(res);
+  }
+
+  function playCandyTransition(tagText, mainText, subText) {
+    candyTag.textContent = tagText;
+    candyMain.textContent = mainText;
+    candySub.textContent = subText;
+    candyBanner.className = "";
+    void candyBanner.offsetWidth;
+    candyBanner.className = "show";
+    clearTimeout(playCandyTransition._t);
+    playCandyTransition._t = setTimeout(function() {
+      candyBanner.className = "";
+    }, 1050);
+  }
+
+  function formatSec(sec) {
+    var s = Math.max(5, Math.round(sec));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m > 0 ? (m + "분 " + r + "초") : (r + "초");
+  }
+
+  function getPetCooldownSec(pet) {
+    var cd = pet.sec;
+    var extraColors = Math.max(0, ringCount - 1);
+    cd -= extraColors * 5;
+    cd = cd * (1 - (CD_REDUCE_LEVELS[upgCdLv] || 0));
+    var extraDiaSec = Math.floor(diamonds / 400);
+    cd -= extraDiaSec;
+    return Math.max(10, Math.round(cd));
+  }
+
+  function getPetWeights() {
+    var boost = PROB_BOOST_LEVELS[upgProbLv] || 1;
+    var raw = PET_POOL.map(function(p, idx) {
+      var factor = idx >= 2 ? Math.pow(boost, (idx - 1) * 0.45) : 1;
+      return p.baseWeight * factor;
+    });
+    var sum = raw.reduce(function(a, b) { return a + b; }, 0);
+    return raw.map(function(w) { return (w / sum) * 100; });
+  }
+
+  function recordPetRecipe() {
+    var unused = ALL_RECIPE_ENTRIES.filter(function(entry) {
+      return !petRecipeBook.some(function(saved) {
+        return keyOf(saved.a, saved.b) === keyOf(entry.a, entry.b) && saved.res === entry.res;
+      });
+    });
+    if (unused.length === 0) return;
+    var picked = unused[Math.floor(Math.random() * unused.length)];
+    petRecipeBook.unshift({ a: picked.a, b: picked.b, res: picked.res });
+    renderRecipeBook();
+    toast("펫 능력 발동! 레시피북에 레시피 기록됨");
+    autoSave();
+  }
+
+  function renderRecipeBook() {
+    recipeBookCount.textContent = petRecipeBook.length + (lang === "en" ? "" : "개");
+    recipeBookList.innerHTML = "";
+    if (petRecipeBook.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "recipeRow";
+      empty.textContent = "(?) + (?) = (?)";
+      recipeBookList.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < petRecipeBook.length; i++) {
+      var r = petRecipeBook[i];
+      var row = document.createElement("div");
+      row.className = "recipeRow";
+      row.textContent = wordLabel(r.a) + " + " + wordLabel(r.b) + " = " + wordLabel(r.res);
+      recipeBookList.appendChild(row);
+    }
+  }
+
+  function hasWorkbenchAccess() {
+    if (workbenchUnlocked || found.indexOf("제작대") !== -1) return true;
+    if (chapter === 1 && stage >= 5) return true;
+    if (chapter === 2 && stage >= 3) return true;
+    return false;
+  }
+
+  function hasComboAccess() {
+    if (comboUnlocked || found.indexOf("조합대") !== -1) return true;
+    if (chapter === 1 && stage >= 8) return true;
+    if (chapter === 2 && stage >= 7) return true;
+    return false;
+  }
+
+  function renderChapter2Chest() {
+    if (chapter !== 2) {
+      ch2ChestEl.style.display = "none";
+      return;
+    }
+    ch2ChestEl.style.display = "block";
+    if (ch2ChestOpened) {
+      ch2ChestEl.className = "opened";
+      chestIconEl.textContent = "📭";
+      chestLabelEl.textContent = "열림 완료";
+      chestSubEl.innerHTML = "그대명보<br>획득됨";
+    } else {
+      ch2ChestEl.className = "";
+      chestIconEl.textContent = "📦";
+      chestLabelEl.textContent = "잠긴 상자";
+      chestSubEl.innerHTML = "🔑 필요<br>(그대명보)";
+    }
+  }
+
+  ch2ChestEl.onclick = function() {
+    if (chapter !== 2 || endingRunning) return;
+    if (ch2ChestOpened) {
+      toast("이미 상자를 열어서 그대명보를 얻었어!");
+      return;
+    }
+    if (found.indexOf("🔑") === -1) {
+      toast("상자를 열려면 열쇠(🔑)가 필요해! (제작대: 철+철+폭풍 베기)");
+      return;
+    }
+    ch2ChestOpened = true;
+    renderChapter2Chest();
+    handleCraftedWord("그대명보");
+    addBlock("그대명보", 110 + Math.random() * 80, 180 + Math.random() * 80, false);
+    playCandyTransition("CHEST UNLOCKED!", "그대명보 획득!", "TASTY!");
+    toast("🔑로 상자를 열어서 그대명보를 얻었어!");
+    autoSave();
+  };
+
+  function updateHud() {
+    diaValEl.textContent = diamonds;
+    chapValEl.textContent = (lang === "en" ? "Ch. " : "챕터 ") + chapter + " (" + ringCount + (lang === "en" ? " colors" : "색") + ")";
+    cntEl.textContent = found.length;
+
+    var targets = getCurrentTargets();
+    var target = targets[stage] || (chapter === 2 ? "그대 명보가 든 멸망의 검" : "매우 강력한 활든 꽃단장감스트 스파이 모몽보몬스터");
+    questEl.innerHTML = (lang === "en" ? ("Stage " + stage) : (stage + "단계")) + "<br>" +
+      (lang === "en" ? ("Submit " + wordLabel(target) + ".") : (target + " 제출하기."));
+
+    stage5RecipeEl.style.display = (chapter === 1 && stage >= 5) ? "block" : "none";
+    stage5RecipeEl.innerHTML = lang === "en"
+      ? "tree+tree=wooden plank<br>wooden plank+tree=crafting table"
+      : "나무+나무=나무 판자<br>나무 판자+나무=제작대";
+
+    craftBar.style.display = hasWorkbenchAccess() ? "flex" : "none";
+    comboTrigger.style.display = hasComboAccess() ? "flex" : "none";
+    renderChapter2Chest();
+
+    var avgCd = 0;
+    var eqCount = 0;
+    for (var i = 0; i < 2; i++) {
+      if (equippedPets[i]) {
+        var pObj = PET_POOL.find(function(x) { return x.id === equippedPets[i]; });
+        if (pObj) {
+          avgCd += getPetCooldownSec(pObj);
+          eqCount += 1;
+        }
+      }
+    }
+    var cdText = eqCount > 0 ? formatSec(avgCd / eqCount) : "-";
+    spinnerInfo.innerHTML =
+      "<strong>원판</strong> · " + ringCount + "색<br>" +
+      "펫쿨:" + cdText + " · 배수:x" + (MULT_LEVELS[upgMultLv] || 1);
+  }
+
+  setInterval(function() {
+    var updated = false;
+    for (var i = 0; i < 2; i++) {
+      var pid = equippedPets[i];
+      if (!pid) {
+        petElapsedSec[i] = 0;
+        continue;
+      }
+      var pObj = PET_POOL.find(function(x) { return x.id === pid; });
+      if (!pObj) continue;
+      var cd = getPetCooldownSec(pObj);
+      petElapsedSec[i] = (petElapsedSec[i] || 0) + 1;
+      if (petElapsedSec[i] >= cd) {
+        petElapsedSec[i] = 0;
+        recordPetRecipe();
+      }
+      updated = true;
+    }
+    if (updated && petModal.className === "modalBackdrop open") {
+      updatePetTimerStatus();
+    }
+  }, 1000);
+
+  function updatePetTimerStatus() {
+    var statusEl = document.getElementById("petTimerStatus");
+    if (!statusEl) return;
+    var lines = [];
+    for (var i = 0; i < 2; i++) {
+      var pid = equippedPets[i];
+      if (!pid) continue;
+      var pObj = PET_POOL.find(function(x) { return x.id === pid; });
+      if (!pObj) continue;
+      var cd = getPetCooldownSec(pObj);
+      var rem = Math.max(0, cd - (petElapsedSec[i] || 0));
+      lines.push("슬롯" + (i + 1) + " [" + pObj.rank + "] " + rem + "초 남음");
+    }
+    statusEl.textContent = lines.length > 0 ? lines.join(" · ") : "장착된 펫이 없습니다.";
+  }
+
+  var spinAngle = 0;
+  function drawSpinner() {
+    spinAngle += 0.025;
+    var w = spinnerCanvas.width;
+    var h = spinnerCanvas.height;
+    var cx = w / 2;
+    var cy = h / 2;
+    spinnerCtx.clearRect(0, 0, w, h);
+
+    var n = Math.max(1, ringCount);
+    var maxR = 46;
+    var minR = 10;
+    var stepR = (maxR - minR) / n;
+
+    for (var i = 0; i < n; i++) {
+      var rOuter = maxR - i * stepR;
+      var rInner = Math.max(4, rOuter - stepR + 1.5);
+      var color = RING_COLORS[i % RING_COLORS.length];
+
+      spinnerCtx.save();
+      spinnerCtx.translate(cx, cy);
+      spinnerCtx.rotate((i % 2 === 0 ? 1 : -1) * spinAngle * (1 + i * 0.12));
+
+      for (var seg = 0; seg < 4; seg++) {
+        var startA = (seg * Math.PI) / 2;
+        var endA = startA + Math.PI * 0.36;
+        spinnerCtx.beginPath();
+        spinnerCtx.arc(0, 0, (rOuter + rInner) / 2, startA, endA);
+        spinnerCtx.strokeStyle = color;
+        spinnerCtx.lineWidth = Math.max(3, rOuter - rInner);
+        spinnerCtx.stroke();
+      }
+      spinnerCtx.restore();
+    }
+
+    requestAnimationFrame(drawSpinner);
+  }
+
+  function playEndingCredits() {
+    if (endingRunning) return;
+    endingRunning = true;
+    craftModal.className = "";
+    comboModal.className = "";
+    petModal.className = "";
+    relicModal.className = "";
+    resetConfirmModal.className = "modalBackdrop confirmTop";
+
+    thankYouText.className = "";
+    thankYouText.style.display = "none";
+    creditScroll.style.display = "block";
+    creditScroll.style.transition = "none";
+    creditScroll.style.transform = "translateY(0px)";
+
+    endingOverlay.className = "active";
+    void endingOverlay.offsetWidth;
+    endingOverlay.className = "active visible";
+
+    var scrollDurationMs = 5000;
+    var startTime = null;
+
+    function stepScroll(timestamp) {
+      if (!startTime) startTime = timestamp;
+      var elapsed = timestamp - startTime;
+      var progress = Math.min(elapsed / scrollDurationMs, 1);
+      var viewportHeight = window.innerHeight || 800;
+      creditScroll.style.transform = "translateY(" + (-progress * (viewportHeight + 180)) + "px)";
+
+      if (progress < 1) {
+        requestAnimationFrame(stepScroll);
+      } else {
+        creditScroll.style.display = "none";
+        thankYouText.style.display = "block";
+        void thankYouText.offsetWidth;
+        thankYouText.className = "show";
+
+        setTimeout(function() {
+          endingOverlay.className = "active";
+          setTimeout(function() {
+            endingOverlay.className = "";
+            thankYouText.className = "";
+            thankYouText.style.display = "none";
+            endingRunning = false;
+            updateHud();
+            autoSave();
+          }, 1500);
+        }, 2000);
+      }
+    }
+
+    setTimeout(function() {
+      requestAnimationFrame(stepScroll);
+    }, 1000);
+  }
+
+  function switchChapter(targetCh) {
+    if (targetCh === chapter || endingRunning) return;
+    chapter = targetCh;
+    stage = 1;
+    ch2ChestOpened = false;
+    workbenchUnlocked = false;
+    comboUnlocked = false;
+    found = getCurrentBase().slice();
+    craftSlots = [null, null, null];
+    comboSlots = [null, null, null, null, null, null, null, null, null];
+    wipeBoard(true);
+    startBlocks(true);
+    drawList();
+    updateHud();
+    playCandyTransition(
+      "CHAPTER SWITCH!",
+      "챕터 " + chapter,
+      chapter === 2 ? "기본 단어: 불·물·자연·흙·휴지·칼 · 왼쪽 상자 등장!" : "챕터 1로 전환!"
+    );
+    autoSave();
+  }
+
+  /* 단계 넘어갈 때 규칙:
+     - 5 -> 6: 단어 유지
+     - 6 -> 7: 단어 유지 X (초기화)
+     - 7 -> 8, 8 -> 9, 9 -> 10: 전부 유지
+     - 그 외(1->2, 2->3, 3->4, 4->5): 기본 단어로 초기화
+     - 챕터 1의 10단계 또는 챕터 2의 9단계 제출 시 엔딩 크레딧 */
+  function advanceAfterSubmit(word) {
+    var maxStage = chapter === 2 ? 9 : 10;
+    if (stage >= maxStage) {
+      updateHud();
+      autoSave();
+      playEndingCredits();
+      return;
+    }
+
+    var nextStage = stage + 1;
+
+    if (stage === 5 && nextStage === 6) {
+      stage = 6;
+      craftSlots = [null, null, null];
+      comboSlots = [null, null, null, null, null, null, null, null, null];
+      updateHud();
+      drawList();
+      playCandyTransition("STAGE 5 CLEAR!", "6단계 진입!", "DIVINE! (단어 유지)");
+      toast('"' + word + '" 제출 완료! 6단계 진입 (단어 유지)');
+      autoSave();
+      return;
+    }
+
+    if (stage === 6 && nextStage === 7) {
+      stage = 7;
+      workbenchUnlocked = true;
+      comboUnlocked = chapter === 2;
+      found = getCurrentBase().slice();
+      craftSlots = [null, null, null];
+      comboSlots = [null, null, null, null, null, null, null, null, null];
+      wipeBoard(true);
+      startBlocks(true);
+      updateHud();
+      drawList();
+      playCandyTransition("STAGE 6 CLEAR!", "7단계 진입!", "단어 초기화!");
+      toast('"' + word + '" 제출 완료! 7단계 진입 (단어 초기화)');
+      autoSave();
+      return;
+    }
+
+    if (stage >= 7 && nextStage <= maxStage) {
+      stage = nextStage;
+      craftSlots = [null, null, null];
+      comboSlots = [null, null, null, null, null, null, null, null, null];
+      updateHud();
+      drawList();
+      playCandyTransition("SWEET!", nextStage + "단계 진입!", "단어 유지!");
+      toast('"' + word + '" 제출 완료! ' + stage + '단계 진입 (단어 유지)');
+      autoSave();
+      return;
+    }
+
+    stage = nextStage;
+    workbenchUnlocked = false;
+    comboUnlocked = false;
+    found = getCurrentBase().slice();
+    craftSlots = [null, null, null];
+    comboSlots = [null, null, null, null, null, null, null, null, null];
+    wipeBoard(true);
+    startBlocks(true);
+    updateHud();
+    drawList();
+    playCandyTransition("STAGE CLEAR!", nextStage + "단계 진입!", "단어 초기화!");
+    toast('"' + word + '" 제출 완료! ' + stage + '단계로 넘어가며 초기화됨');
+    autoSave();
+  }
+
+  function submitWord(word, blockEl) {
+    if (endingRunning) return false;
+    var expected = getCurrentTargets()[stage];
+    if (!expected) return false;
+    if (word !== expected) {
+      toast('"' + word + '"는 제출할 수 없어 (' + expected + ' 필요)');
+      return false;
+    }
+    if (blockEl && blockEl.parentNode) {
+      blockEl.parentNode.removeChild(blockEl);
+    }
+    advanceAfterSubmit(word);
+    return true;
+  }
+
+  function submitFromBoardOrList() {
+    if (endingRunning) return;
+    var expected = getCurrentTargets()[stage];
+    if (!expected) return;
+    var blocks = board.querySelectorAll(".block");
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].getAttribute("data-w") === expected) {
+        submitWord(expected, blocks[i]);
+        return;
+      }
+    }
+    if (found.indexOf(expected) !== -1) {
+      submitWord(expected, null);
+      return;
+    }
+    toast('"' + expected + '"를 먼저 만들어야 제출할 수 있어');
+  }
+
+  function renderPetModal() {
+    var allOwned = ownedPets.length >= PET_POOL.length;
+    var btnPullPet = document.getElementById("btnPullPet");
+    btnPullPet.disabled = allOwned || diamonds < 70;
+    btnPullPet.textContent = allOwned ? "모든 펫 획득 완료!" : "펫 1마리 뽑기 (70💎)";
+
+    var extraColors = Math.max(0, ringCount - 1) * 5;
+    var extraDia = Math.floor(diamonds / 400);
+    var cdRedPct = Math.round((CD_REDUCE_LEVELS[upgCdLv] || 0) * 100);
+    document.getElementById("petCooldownSummary").textContent =
+      "색상 보너스: -" + extraColors + "초 · 유물 감소: " + cdRedPct + "% · 다이아(400당 1초): -" + extraDia + "초";
+    updatePetTimerStatus();
+
+    for (var s = 0; s < 2; s++) {
+      var box = document.getElementById("equipSlot" + s);
+      var pid = equippedPets[s];
+      if (pid) {
+        var po = PET_POOL.find(function(x) { return x.id === pid; });
+        box.innerHTML = "슬롯 " + (s + 1) + ": <strong>[" + po.rank + "] " + po.name + "</strong> (" + formatSec(getPetCooldownSec(po)) + ")";
+      } else {
+        box.textContent = "슬롯 " + (s + 1) + ": 비어있음";
+      }
+    }
+
+    var ownedEl = document.getElementById("petOwnedList");
+    ownedEl.innerHTML = "";
+    if (ownedPets.length === 0) {
+      ownedEl.textContent = "아직 뽑은 펫이 없습니다.";
+    } else {
+      ownedPets.forEach(function(id) {
+        var po = PET_POOL.find(function(x) { return x.id === id; });
+        if (!po) return;
+        var isEq = equippedPets.indexOf(id) !== -1;
+        var chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "btn " + (isEq ? "gachaPet" : "sub");
+        chip.textContent = (isEq ? "[장착중] " : "") + "[" + po.rank + "] " + po.name + " (" + formatSec(getPetCooldownSec(po)) + ")";
+        chip.onclick = function() {
+          var idx = equippedPets.indexOf(id);
+          if (idx !== -1) {
+            equippedPets[idx] = null;
+            petElapsedSec[idx] = 0;
+          } else {
+            if (equippedPets[0] === null) { equippedPets[0] = id; petElapsedSec[0] = 0; }
+            else if (equippedPets[1] === null) { equippedPets[1] = id; petElapsedSec[1] = 0; }
+            else { equippedPets[1] = id; petElapsedSec[1] = 0; }
+          }
+          updateHud();
+          renderPetModal();
+          autoSave();
+        };
+        ownedEl.appendChild(chip);
+      });
+    }
+
+    var probs = getPetWeights();
+    var tbody = document.getElementById("petProbBody");
+    tbody.innerHTML = "";
+    PET_POOL.forEach(function(po, i) {
+      var tr = document.createElement("tr");
+      var haveTag = ownedPets.indexOf(po.id) !== -1 ? " (보유)" : "";
+      tr.innerHTML =
+        "<td><strong>" + po.rank + "</strong></td>" +
+        "<td>" + po.name + haveTag + "</td>" +
+        "<td>" + formatSec(po.sec) + " → <strong>" + formatSec(getPetCooldownSec(po)) + "</strong></td>" +
+        "<td>" + probs[i].toFixed(1) + "%</td>";
+      tbody.appendChild(tr);
+    });
+  }
+
+  function pullPet() {
+    if (ownedPets.length >= PET_POOL.length) {
+      toast("펫을 다 뽑아서 더 이상 뽑을 수 없습니다!");
+      return;
+    }
+    if (diamonds < 70) {
+      toast("다이아가 부족합니다 (70 다이아 필요)");
+      return;
+    }
+    diamonds -= 70;
+
+    var candidates = [];
+    var probs = getPetWeights();
+    for (var i = 0; i < PET_POOL.length; i++) {
+      if (ownedPets.indexOf(PET_POOL[i].id) === -1) {
+        candidates.push({ pet: PET_POOL[i], w: probs[i] });
+      }
+    }
+    var totalW = candidates.reduce(function(acc, c) { return acc + c.w; }, 0);
+    var r = Math.random() * totalW;
+    var picked = candidates[candidates.length - 1].pet;
+    for (var j = 0; j < candidates.length; j++) {
+      r -= candidates[j].w;
+      if (r <= 0) {
+        picked = candidates[j].pet;
+        break;
+      }
+    }
+
+    ownedPets.push(picked.id);
+    if (equippedPets[0] === null) { equippedPets[0] = picked.id; petElapsedSec[0] = 0; }
+    else if (equippedPets[1] === null) { equippedPets[1] = picked.id; petElapsedSec[1] = 0; }
+
+    updateHud();
+    renderPetModal();
+    toast("[" + picked.rank + "] " + picked.name + " 획득!");
+    autoSave();
+  }
+
+  function renderRelicModal() {
+    document.getElementById("btnPullRelic").disabled = diamonds < 200;
+    document.getElementById("relicOwnedText").textContent = "보유 유물 수: " + relicsCount + "개";
+
+    var multCosts = [100, 200, 350];
+    var btnMult = document.getElementById("btnUpgMult");
+    if (upgMultLv >= 3) {
+      document.getElementById("upgMultInfo").textContent = "현재: " + MULT_LEVELS[upgMultLv] + "배 (MAX)";
+      btnMult.textContent = "MAX";
+      btnMult.disabled = true;
+    } else {
+      var mc = multCosts[upgMultLv];
+      document.getElementById("upgMultInfo").textContent = "현재: " + MULT_LEVELS[upgMultLv] + "배 → 다음: " + MULT_LEVELS[upgMultLv + 1] + "배 (비용 " + mc + "💎)";
+      btnMult.textContent = "강화 (" + mc + "💎)";
+      btnMult.disabled = diamonds < mc;
+    }
+
+    var probCosts = [80, 140, 220, 320, 450];
+    var btnProb = document.getElementById("btnUpgProb");
+    if (upgProbLv >= 5) {
+      document.getElementById("upgProbInfo").textContent = "현재: " + PROB_BOOST_LEVELS[upgProbLv] + "배 (MAX)";
+      btnProb.textContent = "MAX";
+      btnProb.disabled = true;
+    } else {
+      var pc = probCosts[upgProbLv];
+      document.getElementById("upgProbInfo").textContent = "현재: " + PROB_BOOST_LEVELS[upgProbLv] + "배 → 다음: " + PROB_BOOST_LEVELS[upgProbLv + 1] + "배 (비용 " + pc + "💎)";
+      btnProb.textContent = "강화 (" + pc + "💎)";
+      btnProb.disabled = diamonds < pc;
+    }
+
+    var cdCosts = [100, 200, 350];
+    var btnCd = document.getElementById("btnUpgCd");
+    if (upgCdLv >= 3) {
+      document.getElementById("upgCdInfo").textContent = "현재: -" + Math.round(CD_REDUCE_LEVELS[upgCdLv] * 100) + "% (MAX)";
+      btnCd.textContent = "MAX";
+      btnCd.disabled = true;
+    } else {
+      var cc = cdCosts[upgCdLv];
+      document.getElementById("upgCdInfo").textContent = "현재: -" + Math.round(CD_REDUCE_LEVELS[upgCdLv] * 100) + "% → 다음: -" + Math.round(CD_REDUCE_LEVELS[upgCdLv + 1] * 100) + "% (비용 " + cc + "💎)";
+      btnCd.textContent = "강화 (" + cc + "💎)";
+      btnCd.disabled = diamonds < cc;
+    }
+  }
+
+  function pullRelic() {
+    if (diamonds < 200) {
+      toast("다이아가 부족합니다 (200 다이아 필요)");
+      return;
+    }
+    diamonds -= 200;
+    relicsCount += 1;
+    updateHud();
+    renderRelicModal();
+    toast("유물 획득! (총 " + relicsCount + "개)");
+    autoSave();
+  }
+
+  function upgMult() {
+    var costs = [100, 200, 350];
+    if (upgMultLv >= 3 || diamonds < costs[upgMultLv]) return;
+    diamonds -= costs[upgMultLv];
+    upgMultLv += 1;
+    updateHud();
+    renderRelicModal();
+    autoSave();
+  }
+
+  function upgProb() {
+    var costs = [80, 140, 220, 320, 450];
+    if (upgProbLv >= 5 || diamonds < costs[upgProbLv]) return;
+    diamonds -= costs[upgProbLv];
+    upgProbLv += 1;
+    updateHud();
+    renderRelicModal();
+    autoSave();
+  }
+
+  function upgCd() {
+    var costs = [100, 200, 350];
+    if (upgCdLv >= 3 || diamonds < costs[upgCdLv]) return;
+    diamonds -= costs[upgCdLv];
+    upgCdLv += 1;
+    updateHud();
+    renderRelicModal();
+    autoSave();
+  }
+
+  function handleCraftedWord(word) {
+    if (found.indexOf(word) === -1) {
+      found.push(word);
+      var gain = Math.round(2 * (MULT_LEVELS[upgMultLv] || 1));
+      diamonds += gain;
+      if (word === "제작대") workbenchUnlocked = true;
+      if (word === "조합대") comboUnlocked = true;
+      drawList();
+      updateHud();
+      toast("새 단어: " + wordLabel(word) + " (+" + gain + "💎)");
+    }
+  }
+
+  function makeWord(a, b) {
+    var pairKey = keyOf(a, b);
+    var res = CORE_FIXED[pairKey] || recipes[pairKey] || EXTRA_FIXED[pairKey] || null;
+    if (!res) return null;
+    if (res === "제작대" && !(chapter === 1 && stage >= 5) && !(chapter === 2 && stage >= 3)) {
+      toast("제작대 조합 단계가 아직 열리지 않았어");
+      return null;
+    }
+    return res;
+  }
+
+  function evaluateCraftResult() {
+    if (!craftSlots[0] || !craftSlots[1] || !craftSlots[2]) return null;
+    var res = TRIPLE_FIXED[multiKeyOf(craftSlots)] || null;
+    if (res === "조합대" && !(chapter === 1 && stage >= 8) && !(chapter === 2 && stage >= 7)) {
+      return null;
+    }
+    return res;
+  }
+
+  function inspectComboGrid() {
+    var filledCount = 0;
+    var outer = [];
+    for (var i = 0; i < comboSlots.length; i++) {
+      if (comboSlots[i]) {
+        filledCount += 1;
+        if (i !== 4) outer.push(comboSlots[i]);
+      }
+    }
+
+    var hasAllCh2Sword = CH2_FINAL_SWORD_INGREDIENTS.every(function(ing) {
+      return comboSlots.indexOf(ing) !== -1;
+    });
+    if (hasAllCh2Sword) {
+      return { result: "그대 명보가 든 멸망의 검", guide: "" };
+    }
+
+    var hasAllFinal = FINAL_COMBO_INGREDIENTS.every(function(ing) {
+      return comboSlots.indexOf(ing) !== -1;
+    });
+    if (hasAllFinal) {
+      return { result: "매우 강력한 활든 꽃단장감스트 스파이 모몽보몬스터", guide: "" };
+    }
+
+    if (filledCount !== 9) return { result: null, guide: "" };
+
+    var outerSorted = multiKeyOf(outer);
+    if (outerSorted === multiKeyOf(COMBO_OUTER_ARROWS) && comboSlots[4] === "활") {
+      return { result: "매우 강력한 활", guide: "" };
+    }
+    if (outerSorted === multiKeyOf(COMBO_OUTER_WATER) && comboSlots[4] === "모몽가") {
+      return { result: "모몽가 워터", guide: "" };
+    }
+    if (outerSorted === multiKeyOf(COMBO_OUTER_WHIRLPOOL) && comboSlots[4] === "작살창") {
+      return { result: "소용돌이 창", guide: "" };
+    }
+    return { result: null, guide: "" };
+  }
+
+  function advanceSelectedSlot(slots, currentIdx) {
+    for (var offset = 1; offset <= slots.length; offset++) {
+      var nextIdx = (currentIdx + offset) % slots.length;
+      if (!slots[nextIdx]) return nextIdx;
+    }
+    return (currentIdx + 1) % slots.length;
+  }
+
+  function renderCraftGrid() {
+    craftGrid.innerHTML = "";
+    for (var i = 0; i < 3; i++) {
+      (function(idx) {
+        var val = craftSlots[idx];
+        var cell = document.createElement("div");
+        cell.className = "dropSlot" + (val ? " filled" : "") + (selectedCraftSlot === idx ? " selected" : "");
+        cell.setAttribute("data-station", "craft");
+        cell.setAttribute("data-idx", String(idx));
+        cell.textContent = val ? wordLabel(val) : ("슬롯 " + (idx + 1));
+        if (val) {
+          var del = document.createElement("span");
+          del.className = "slotClear";
+          del.textContent = "✕";
+          del.onclick = function(e) { e.stopPropagation(); craftSlots[idx] = null; selectedCraftSlot = idx; renderCraftGrid(); };
+          cell.appendChild(del);
+        }
+        cell.onclick = function() { selectedCraftSlot = idx; renderCraftGrid(); };
+        craftGrid.appendChild(cell);
+      })(i);
+    }
+    var preview = evaluateCraftResult();
+    craftGuide.textContent = "";
+    if (preview) {
+      craftPreview.textContent = displayCraftResultName(preview);
+      craftPreview.className = "previewResult";
+    } else {
+      craftPreview.textContent = (craftSlots[0] && craftSlots[1] && craftSlots[2]) ? "일치하는 조합 없음" : "";
+      craftPreview.className = "previewResult empty";
+    }
+  }
+
+  function renderComboGrid() {
+    comboGrid.innerHTML = "";
+    for (var i = 0; i < 9; i++) {
+      (function(idx) {
+        var val = comboSlots[idx];
+        var isCenter = idx === 4;
+        var cell = document.createElement("div");
+        cell.className = "dropSlot" + (val ? " filled" : "") + (isCenter ? " centerSlot" : "") + (selectedComboSlot === idx ? " selected" : "");
+        cell.setAttribute("data-station", "combo");
+        cell.setAttribute("data-idx", String(idx));
+        cell.textContent = val ? wordLabel(val) : (isCenter ? "가운데" : ("칸 " + (idx + 1)));
+        if (val) {
+          var del = document.createElement("span");
+          del.className = "slotClear";
+          del.textContent = "✕";
+          del.onclick = function(e) { e.stopPropagation(); comboSlots[idx] = null; selectedComboSlot = idx; renderComboGrid(); };
+          cell.appendChild(del);
+        }
+        cell.onclick = function() { selectedComboSlot = idx; renderComboGrid(); };
+        comboGrid.appendChild(cell);
+      })(i);
+    }
+    var info = inspectComboGrid();
+    comboGuide.textContent = info.guide || "";
+    if (info.result) {
+      comboPreview.textContent = wordLabel(info.result);
+      comboPreview.className = "previewResult";
+    } else {
+      comboPreview.textContent = "";
+      comboPreview.className = "previewResult empty";
+    }
+  }
+
+  function findDropSlotAtPoint(x, y) {
+    var prevDisplay = dragGhost.style.display;
+    dragGhost.style.display = "none";
+    var target = document.elementFromPoint(x, y);
+    dragGhost.style.display = prevDisplay;
+    while (target && target !== document.body) {
+      if (target.classList && target.classList.contains("dropSlot")) return target;
+      target = target.parentNode;
+    }
+    return null;
+  }
+
+  function clearSlotHighlights() {
+    var all = document.querySelectorAll(".dropSlot.dragOver");
+    for (var i = 0; i < all.length; i++) all[i].classList.remove("dragOver");
+  }
+
+  document.addEventListener("pointermove", function(e) {
+    if (!chipDrag.active || endingRunning) return;
+    var dx = e.clientX - chipDrag.startX;
+    var dy = e.clientY - chipDrag.startY;
+    if (!chipDrag.moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+      chipDrag.moved = true;
+      dragGhost.textContent = wordLabel(chipDrag.word);
+      dragGhost.style.display = "block";
+    }
+    if (chipDrag.moved) {
+      dragGhost.style.left = (e.clientX + 12) + "px";
+      dragGhost.style.top = (e.clientY + 12) + "px";
+      clearSlotHighlights();
+      var slotEl = findDropSlotAtPoint(e.clientX, e.clientY);
+      if (slotEl) {
+        slotEl.classList.add("dragOver");
+        chipDrag.hoverSlot = slotEl;
+      } else {
+        chipDrag.hoverSlot = null;
+      }
+    }
+  });
+
+  document.addEventListener("pointerup", function(e) {
+    if (!chipDrag.active) return;
+    var wasMoved = chipDrag.moved;
+    var word = chipDrag.word;
+    var slotEl = findDropSlotAtPoint(e.clientX, e.clientY) || chipDrag.hoverSlot;
+
+    chipDrag.active = false;
+    chipDrag.moved = false;
+    chipDrag.word = null;
+    chipDrag.hoverSlot = null;
+    dragGhost.style.display = "none";
+    clearSlotHighlights();
+
+    if (!word || endingRunning) return;
+    if (wasMoved && slotEl) {
+      var st = slotEl.getAttribute("data-station");
+      var idx = parseInt(slotEl.getAttribute("data-idx"), 10);
+      if (st === "craft" && !isNaN(idx)) {
+        craftSlots[idx] = word;
+        selectedCraftSlot = advanceSelectedSlot(craftSlots, idx);
+        renderCraftGrid();
+        return;
+      }
+      if (st === "combo" && !isNaN(idx)) {
+        comboSlots[idx] = word;
+        selectedComboSlot = advanceSelectedSlot(comboSlots, idx);
+        renderComboGrid();
+        return;
+      }
+    }
+    if (craftModal.className === "modalBackdrop open") {
+      craftSlots[selectedCraftSlot] = word;
+      selectedCraftSlot = advanceSelectedSlot(craftSlots, selectedCraftSlot);
+      renderCraftGrid();
+      return;
+    }
+    if (comboModal.className === "modalBackdrop open") {
+      comboSlots[selectedComboSlot] = word;
+      selectedComboSlot = advanceSelectedSlot(comboSlots, selectedComboSlot);
+      renderComboGrid();
+      return;
+    }
+    var br = board.getBoundingClientRect();
+    if (wasMoved && e.clientX >= br.left && e.clientX <= br.right && e.clientY >= br.top && e.clientY <= br.bottom) {
+      addBlock(word, e.clientX - br.left - 24, e.clientY - br.top - 14, false);
+    } else if (!wasMoved) {
+      addBlock(word, 120 + Math.random() * 140, 140 + Math.random() * 120, false);
+    }
+  });
+
+  function drawList() {
+    var q = searchEl.value.trim().toLowerCase();
+    cntEl.textContent = found.length;
+    listEl.innerHTML = "";
+    for (var i = 0; i < found.length; i++) {
+      var w = found[i];
+      var disp = wordLabel(w);
+      if (q && w.toLowerCase().indexOf(q) === -1 && disp.toLowerCase().indexOf(q) === -1) continue;
+      (function(word, label) {
+        var d = document.createElement("div");
+        d.className = "chip";
+        d.textContent = label;
+        d.onpointerdown = function(e) {
+          if (endingRunning || e.button !== 0 || e.detail > 1) return;
+          e.preventDefault();
+          chipDrag.active = true;
+          chipDrag.moved = false;
+          chipDrag.word = word;
+          chipDrag.startX = e.clientX;
+          chipDrag.startY = e.clientY;
+        };
+        listEl.appendChild(d);
+      })(w, disp);
+    }
+  }
+
+  function isOverSubmitZone(rect) {
+    var zr = submitZone.getBoundingClientRect();
+    return !(rect.right < zr.left || rect.left > zr.right || rect.bottom < zr.top || rect.top > zr.bottom);
+  }
+
+  function addBlock(word, x, y, skipSave) {
+    var el = document.createElement("div");
+    el.className = "block";
+    el.textContent = wordLabel(word);
+    el.setAttribute("data-w", word);
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+
+    el.onpointerdown = function(e) {
+      if (endingRunning || e.button !== 0 || e.detail > 1) return;
+      e.preventDefault();
+      var br = board.getBoundingClientRect();
+      var er = el.getBoundingClientRect();
+      var ox = e.clientX - er.left;
+      var oy = e.clientY - er.top;
+      el.style.zIndex = 25;
+
+      function move(ev) {
+        el.style.left = (ev.clientX - br.left - ox) + "px";
+        el.style.top = (ev.clientY - br.top - oy) + "px";
+        submitZone.className = isOverSubmitZone(el.getBoundingClientRect()) ? "over" : "";
+      }
+      function up() {
+        document.removeEventListener("pointermove", move);
+        document.removeEventListener("pointerup", up);
+        submitZone.className = "";
+        el.style.zIndex = 10;
+
+        var mr = el.getBoundingClientRect();
+        if (isOverSubmitZone(mr)) {
+          submitWord(el.getAttribute("data-w"), el);
+          return;
+        }
+
+        var all = board.querySelectorAll(".block");
+        for (var i = 0; i < all.length; i++) {
+          var o = all[i];
+          if (o === el) continue;
+          var or = o.getBoundingClientRect();
+          if (!(mr.right < or.left || mr.left > or.right || mr.bottom < or.top || mr.top > or.bottom)) {
+            var wA = el.getAttribute("data-w");
+            var wB = o.getAttribute("data-w");
+            var res = makeWord(wA, wB);
+            if (!res) break;
+            var nx = or.left - br.left;
+            var ny = or.top - br.top;
+            el.parentNode.removeChild(el);
+            o.parentNode.removeChild(o);
+            handleCraftedWord(res);
+            addBlock(res, nx, ny, true);
+            break;
+          }
+        }
+        autoSave();
+      }
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", up);
+    };
+    board.appendChild(el);
+    if (!skipSave) autoSave();
+  }
+
+  function wipeBoard(skipSave) {
+    var b = board.querySelectorAll(".block");
+    for (var i = 0; i < b.length; i++) b[i].parentNode.removeChild(b[i]);
+    if (!skipSave) autoSave();
+  }
+
+  function startBlocks(skipSave) {
+    if (chapter === 2) {
+      addBlock("불", 130, 140, true);
+      addBlock("칼", 210, 140, true);
+    } else {
+      addBlock("명보", 130, 140, true);
+      addBlock("불", 210, 140, true);
+    }
+    if (!skipSave) autoSave();
+  }
+
+  function fresh(skipSave) {
+    diamonds = 0;
+    stage = 1;
+    chapter = 1;
+    ringCount = 1;
+    workbenchUnlocked = false;
+    comboUnlocked = false;
+    ch2ChestOpened = false;
+    endingRunning = false;
+    ownedPets = [];
+    equippedPets = [null, null];
+    petElapsedSec = [0, 0];
+    relicsCount = 0;
+    upgMultLv = 0;
+    upgProbLv = 0;
+    upgCdLv = 0;
+    petRecipeBook = [];
+    craftSlots = [null, null, null];
+    comboSlots = [null, null, null, null, null, null, null, null, null];
+    found = BASE_CH1.slice();
+    recipes = {};
+    for (var ek in EXTRA_FIXED) if (EXTRA_FIXED.hasOwnProperty(ek)) recipes[ek] = EXTRA_FIXED[ek];
+    for (var ck in CORE_FIXED) if (CORE_FIXED.hasOwnProperty(ck)) recipes[ck] = CORE_FIXED[ck];
+    wipeBoard(true);
+    drawList();
+    renderRecipeBook();
+    updateHud();
+    startBlocks(true);
+    if (!skipSave) autoSave();
+  }
+
+  function autoSave() {
+    try {
+      var blocksData = [];
+      var b = board.querySelectorAll(".block");
+      for (var i = 0; i < b.length; i++) {
+        blocksData.push({
+          w: b[i].getAttribute("data-w"),
+          x: parseFloat(b[i].style.left) || 130,
+          y: parseFloat(b[i].style.top) || 140
+        });
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        lang: lang,
+        diamonds: diamonds,
+        stage: stage,
+        chapter: chapter,
+        ringCount: ringCount,
+        workbenchUnlocked: workbenchUnlocked,
+        comboUnlocked: comboUnlocked,
+        ch2ChestOpened: ch2ChestOpened,
+        ownedPets: ownedPets,
+        equippedPets: equippedPets,
+        relicsCount: relicsCount,
+        upgMultLv: upgMultLv,
+        upgProbLv: upgProbLv,
+        upgCdLv: upgCdLv,
+        petRecipeBook: petRecipeBook,
+        found: found,
+        blocks: blocksData
+      }));
+    } catch (e) {}
+  }
+
+  function autoLoad() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      var d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.found)) return false;
+
+      lang = d.lang === "en" ? "en" : "ko";
+      diamonds = typeof d.diamonds === "number" ? d.diamonds : 0;
+      chapter = d.chapter === 2 ? 2 : 1;
+      stage = d.stage || 1;
+      ringCount = d.ringCount || chapter || 1;
+      workbenchUnlocked = !!d.workbenchUnlocked;
+      comboUnlocked = !!d.comboUnlocked;
+      ch2ChestOpened = !!d.ch2ChestOpened;
+      ownedPets = Array.isArray(d.ownedPets) ? d.ownedPets : [];
+      equippedPets = Array.isArray(d.equippedPets) ? d.equippedPets : [null, null];
+      relicsCount = d.relicsCount || 0;
+      upgMultLv = d.upgMultLv || 0;
+      upgProbLv = d.upgProbLv || 0;
+      upgCdLv = d.upgCdLv || 0;
+      petRecipeBook = Array.isArray(d.petRecipeBook) ? d.petRecipeBook : [];
+      found = d.found.slice();
+
+      recipes = {};
+      for (var ek in EXTRA_FIXED) if (EXTRA_FIXED.hasOwnProperty(ek)) recipes[ek] = EXTRA_FIXED[ek];
+      for (var ck in CORE_FIXED) if (CORE_FIXED.hasOwnProperty(ck)) recipes[ck] = CORE_FIXED[ck];
+
+      wipeBoard(true);
+      if (Array.isArray(d.blocks)) {
+        for (var i = 0; i < d.blocks.length; i++) {
+          if (d.blocks[i] && d.blocks[i].w) {
+            addBlock(d.blocks[i].w, d.blocks[i].x, d.blocks[i].y, true);
+          }
+        }
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function applyLang() {
+    document.getElementById("langEn").className = "btn lang" + (lang === "en" ? " on" : "");
+    document.getElementById("langKo").className = "btn lang" + (lang === "ko" ? " on" : "");
+    drawList();
+    renderRecipeBook();
+    updateHud();
+    var blocks = board.querySelectorAll(".block");
+    for (var i = 0; i < blocks.length; i++) {
+      blocks[i].textContent = wordLabel(blocks[i].getAttribute("data-w"));
+    }
+  }
+
+  document.getElementById("langEn").onclick = function() { lang = "en"; applyLang(); autoSave(); };
+  document.getElementById("langKo").onclick = function() { lang = "ko"; applyLang(); autoSave(); };
+  document.getElementById("btnSwitchChapter").onclick = function() {
+    switchChapter(chapter === 1 ? 2 : 1);
+  };
+  document.getElementById("btnSubmit").onclick = submitFromBoardOrList;
+  document.getElementById("btnOpenPet").onclick = function() { renderPetModal(); petModal.className = "modalBackdrop open"; };
+  document.getElementById("btnClosePet").onclick = function() { petModal.className = ""; };
+  document.getElementById("btnPullPet").onclick = pullPet;
+
+  document.getElementById("btnOpenRelic").onclick = function() { renderRelicModal(); relicModal.className = "modalBackdrop open"; };
+  document.getElementById("btnCloseRelic").onclick = function() { relicModal.className = ""; };
+  document.getElementById("btnPullRelic").onclick = pullRelic;
+  document.getElementById("btnUpgMult").onclick = upgMult;
+  document.getElementById("btnUpgProb").onclick = upgProb;
+  document.getElementById("btnUpgCd").onclick = upgCd;
+
+  document.getElementById("craftTrigger").onclick = function() { renderCraftGrid(); craftModal.className = "modalBackdrop open"; };
+  document.getElementById("comboTrigger").onclick = function() { renderComboGrid(); comboModal.className = "modalBackdrop open"; };
+  document.getElementById("btnCloseCraft").onclick = function() { craftModal.className = ""; };
+  document.getElementById("btnCloseCombo").onclick = function() { comboModal.className = ""; };
+  document.getElementById("btnClearCraft").onclick = function() { craftSlots = [null, null, null]; renderCraftGrid(); };
+  document.getElementById("btnClearCombo").onclick = function() { comboSlots = [null, null, null, null, null, null, null, null, null]; renderComboGrid(); };
+  document.getElementById("btnDoCraft").onclick = function() {
+    var res = evaluateCraftResult();
+    if (!res) { toast("이레시피는 조합할수없습니다"); return; }
+    craftSlots = [null, null, null];
+    renderCraftGrid();
+    craftModal.className = "";
+    handleCraftedWord(res);
+    addBlock(res, 120 + Math.random() * 140, 140 + Math.random() * 120, false);
+  };
+  document.getElementById("btnDoCombo").onclick = function() {
+    var info = inspectComboGrid();
+    if (!info.result) { toast("이레시피는 조합할수없습니다"); return; }
+    var res = info.result;
+    comboSlots = [null, null, null, null, null, null, null, null, null];
+    renderComboGrid();
+    comboModal.className = "";
+    handleCraftedWord(res);
+    addBlock(res, 120 + Math.random() * 140, 140 + Math.random() * 120, false);
+  };
+
+  document.getElementById("btnWipe").onclick = function() { wipeBoard(false); };
+  document.getElementById("btnReset").onclick = function() { resetConfirmModal.className = "modalBackdrop confirmTop open"; };
+  btnConfirmNo.onclick = function() { resetConfirmModal.className = "modalBackdrop confirmTop"; };
+  btnConfirmYes.onclick = function() {
+    resetConfirmModal.className = "modalBackdrop confirmTop";
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    fresh(false);
+    toast("초기화되었습니다");
+  };
+  searchEl.oninput = drawList;
+
+  window.addEventListener("pagehide", autoSave);
+  window.addEventListener("beforeunload", autoSave);
+
+  if (!autoLoad()) {
+    fresh(true);
+  }
+  applyLang();
+  autoSave();
+  drawSpinner();
+})();
+</script>
+</body>
+</html>
